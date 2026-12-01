@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
-import { releaseTargets, storeSource } from './release-targets.mjs';
+import { releaseTargets, storeAssets, storeSource } from './release-targets.mjs';
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 async function files(base, prefix = '') {
   const result = [];
@@ -32,12 +32,13 @@ for (const file of sourceFiles) {
 for (const browser of releaseTargets) {
   const base = `dist/${browser}/`;
   const store = browser === 'chrome-store';
-  const expected = store ? [...expectedFiles, 'local-storage.js'].sort() : expectedFiles;
+  const expected = store ? [...expectedFiles, ...storeAssets].sort() : expectedFiles;
   assert.deepEqual(await files(base), expected, `${browser}: unexpected or missing build assets; run npm run build`);
   const m = JSON.parse(await readFile(base + 'manifest.json', 'utf8'));
   assert.equal(m.version, version, `${browser}: stale release version`);
   assert.deepEqual(m.permissions, ['storage']);
-  assert(!m.host_permissions && !m.web_accessible_resources && !m.externally_connectable);
+  assert(!m.host_permissions && !m.externally_connectable);
+  assert.deepEqual(m.web_accessible_resources, store ? [{ resources: ['intent-entry.html'], matches: m.content_scripts[0].matches }] : undefined);
   for (const file of [...m.content_scripts.flatMap(s => [...s.js, ...s.css]), m.action.default_popup, m.options_ui.page, ...Object.values(m.icons)]) assert((await stat(base + file)).size > 0);
   if (store) {
     assert.equal(m.name, 'Curb Your YouTube');
@@ -56,7 +57,7 @@ for (const browser of releaseTargets) {
     }
     for (const file of sourceFiles.filter(file => file !== 'privacy.html'))
       assert.equal(await readFile(base + file, 'utf8'), storeSource(await readFile('extension/' + file, 'utf8')), `${file}: stale store build`);
-    assert.deepEqual(await readFile(base + 'local-storage.js'), await readFile('store/local-storage.js'));
+    for (const file of storeAssets) assert.deepEqual(await readFile(base + file), await readFile('store/' + file));
     const hostedPolicy = await readFile('dist/chrome-store-site/privacy.html', 'utf8');
     assert.deepEqual(await files('dist/chrome-store-site'), ['index.html', 'pages.css', 'privacy.html']);
     assert.deepEqual(await readFile('dist/chrome-store-site/index.html'), await readFile('store/index.html'));

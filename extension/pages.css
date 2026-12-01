@@ -129,6 +129,15 @@ select:disabled { opacity: .5; cursor: not-allowed; }
 .entry-form { display: grid; gap: 8px; max-width: 420px; margin-top: 12px; }
 .entry-form input { width: 100%; border: 1px solid var(--control); border-radius: 5px; background: #121212; color: var(--text); padding: 8px 10px; }
 .entry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+:root:has(.inline-intent) { background: var(--surface); }
+.inline-intent .entry-form { grid-template-columns: minmax(0, 1fr) auto; max-width: none; margin: 0; padding: 5px; }
+.inline-intent label, .inline-intent [role="alert"] { grid-column: 1 / -1; }
+.inline-intent [role="alert"] { color: #ffb4a5; font-size: 12px; }
+.inline-intent [role="alert"]:empty { display: none; }
+@media (max-width: 380px) {
+  .inline-intent .entry-form { grid-template-columns: minmax(0, 1fr); }
+  .inline-intent button { justify-self: start; }
+}
 .search-list { margin: 0; padding: 0; overflow-wrap: anywhere; }
 .search-list .row { gap: 8px; }
 @media(max-width:360px) {

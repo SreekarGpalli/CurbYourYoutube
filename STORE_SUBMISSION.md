@@ -2,7 +2,7 @@
 
 Run `npm run package` before uploading in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 
-- Upload package — `dist/curb-your-youtube-chrome-store-1.0.4.zip`
+- Upload package — `dist/curb-your-youtube-chrome-store-1.0.5.zip`
 - Store icon — `dist/chrome-store/icons/128.png` (128 × 128 PNG)
 - Store screenshot — `artifacts/chrome-store/settings.png` (1280 × 800 PNG)
 - Session screenshot — `artifacts/chrome-store/youtube.png` (1280 × 800 PNG)
@@ -76,7 +76,7 @@ Use the [published policy](https://sreekargpalli.github.io/CurbYourYoutube/priva
 ## Reviewer instructions
 
 1. Open YouTube and read the first-use disclosure. Select **Enable Curb**.
-2. Choose **Practice programming** and select **Start session**. Search from YouTube’s own search box.
+2. Enter a custom intent on the prompt and select **Start with custom intent**. Search from YouTube’s own search box.
 3. Open a video. Playback stays paused until the relevance prompt is answered. Select **Yes, this fits** to allow playback.
 4. Open Settings from the extension popup and toggle a distraction control. Try **Reveal on hover** for thumbnails and **Save and get YouTube suggestions** for a custom intent.
 5. In **Video summaries**, review the Gemini disclosure. With an eligible billing-enabled Gemini API key, allow access and select **Summarize** on a public video. The other features work without Gemini credentials.

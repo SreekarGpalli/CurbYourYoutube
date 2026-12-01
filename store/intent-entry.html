@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Custom intent</title>
+  <link rel="stylesheet" href="pages.css">
+  <script src="core.js" defer></script>
+  <script src="intent-entry.js" defer></script>
+</head>
+<body class="inline-intent">
+  <form class="entry-form">
+    <label for="intent">Your intent</label>
+    <input id="intent" type="text" required minlength="3" autocomplete="off" spellcheck="false" disabled
+      placeholder="e.g. Understand Python list comprehensions">
+    <button class="primary" type="submit" disabled>Start with custom intent</button>
+    <span role="alert"></span>
+  </form>
+</body>
+</html>

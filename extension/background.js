@@ -418,7 +418,14 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
   // Gemini keys can only be read or changed from the extension's own pages.
   if (/^SUMMARY_KEY/.test(message.type) && !extensionPage(sender)) return false;
   let job;
-  if (message.type === 'SUMMARIZE') job = summarize(message, sender);
+  if (message.type === 'INLINE_INTENT') {
+    if (!Curb.STORE_BUILD || sender.tab?.id === undefined || !sender.frameId ||
+        sender.url?.split('#')[0] !== api.runtime.getURL('intent-entry.html')) return false;
+    job = api.tabs.sendMessage(sender.tab.id, message, { frameId: 0 }).then(result => {
+      if (!result) throw new Error('The intent prompt is no longer open.');
+      return result;
+    });
+  } else if (message.type === 'SUMMARIZE') job = summarize(message, sender);
   job ||= enqueue(() => handle(message, sender));
   if (typeof browser !== 'undefined') return job.then(data => ({ ok: true, data }), error => ({ ok: false, error: error.message }));
   job.then(data => respond({ ok: true, data }), error => respond({ ok: false, error: error.message }));

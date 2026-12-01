@@ -9,6 +9,7 @@
   }
   let data = null, route = location.href, approved = '', approvedSession = '', editing = false;
   let approvedAligned = true, intentDraft = null, editingSessionId = null, editingIntent = null;
+  let intentFrameToken = '';
   let selectedPreset = '', savedSearchDraft = null;
   let mode = '', busy = false, pendingSearch = false, inFlight = false, errorText = '', previewTimeout, observerTimer;
   let searchReveal = false, retired = false, heartbeat = 0, positionFrame = 0;
@@ -78,6 +79,7 @@
     .ai-summary ul{margin:8px 0 0;padding:0;list-style:none;color:#ddd;font-size:12px}.ai-summary li{display:flex;align-items:baseline;gap:8px;border-top:1px solid #383838;padding:5px 0}.ai-summary li:last-child{padding-bottom:0}
     .ai-summary li a{color:#b8d4ff;font-variant-numeric:tabular-nums;flex:0 0 3.5em;text-underline-offset:2px}.ai-summary li a:focus-visible{outline:2px solid #b8d4ff;outline-offset:2px}
     .card.intent-card{width:min(680px,100%)}
+    .intent-entry{display:block;width:100%;height:106px;border:0}@media(max-width:470px){.intent-entry{height:142px}}
     .saved-search{min-width:0;border:1px solid #707070;border-left:3px solid #d0d0d0;border-radius:5px;padding:4px;background:#202020;color:#ededed;overflow-wrap:anywhere;display:flex;flex-direction:column}
     .saved-search .saved-search-launch{flex:1;width:100%;border:0;background:transparent;color:inherit;padding:7px 8px}
     .saved-search:hover{background:#2b2b2b;border-color:#aaa;border-left-color:#fff}
@@ -444,7 +446,7 @@
     const previousFocus = shadow.activeElement;
     const previousSelection = previousFocus instanceof HTMLInputElement ? [previousFocus.selectionStart, previousFocus.selectionEnd] : null;
     mode = nextMode;
-    renderSignature = signature; ui.replaceChildren();
+    renderSignature = signature; intentFrameToken = ''; ui.replaceChildren();
     const bar = el('header', { class: 'bar', 'aria-label': 'Your YouTube intention' });
     const intent = el('div', { class: 'intent', title: data?.session?.intent || 'No intent set' });
     const browsing = data?.session?.mode === 'browse';
@@ -521,12 +523,15 @@
       const form = el('form');
       form.append(presets);
       if (input) form.append(el('label', { for: 'curb-intent' }, 'Your intent'), input);
+      if (Curb.STORE_BUILD) {
+        // An extension-origin frame keeps typing events out of YouTube's document.
+        intentFrameToken = crypto.randomUUID();
+        form.append(el('iframe', { class: 'intent-entry', title: 'Custom intent', referrerpolicy: 'no-referrer',
+          src: api.runtime.getURL('intent-entry.html') + '#' + intentFrameToken }));
+      }
       const actions = el('div', { class: 'actions' });
       const submit = el('button', { class: 'primary', type: 'submit' }, 'Start session'); actions.append(submit);
-      if (Curb.STORE_BUILD) {
-        submit.disabled = !selectedPreset;
-        actions.append(button('Custom intent…', event => { if (event.isTrusted) action('OPTIONS', { section: 'edit-intent' }); }, 'secondary'));
-      }
+      if (Curb.STORE_BUILD) submit.disabled = !selectedPreset;
       if (editing && data?.session && !data.session.stopped) actions.append(button('Keep current intent', () => { editing = false; intentDraft = null; render(); }, 'secondary'));
       actions.append(button('Just browse', () => browse(true), 'secondary'));
       form.append(actions);
@@ -1037,17 +1042,29 @@
     // Player shortcuts must not consume text typed in our shadow-DOM inputs.
     if (event.target instanceof HTMLInputElement) event.stopPropagation();
     if (mode && event.key === 'Tab') {
-      const focusable = [...shadow.querySelectorAll('.card button:not(:disabled), .card input:not(:disabled), .bar button:not(:disabled)')].filter(node => node.getClientRects().length);
+      const focusable = [...shadow.querySelectorAll('.card button:not(:disabled), .card input:not(:disabled), .card iframe, .bar button:not(:disabled)')].filter(node => node.getClientRects().length);
       // Firefox also tabs to overflowing scroll containers. Use the actual
       // visible controls consistently, including when a prompt scrolls.
       const index = focusable.indexOf(shadow.activeElement);
       const next = event.shiftKey ? (index <= 0 ? focusable.length - 1 : index - 1) : (index + 1) % focusable.length;
+      if (focusable[next] instanceof HTMLIFrameElement) return;
       focusable[next]?.focus(); event.preventDefault();
     }
   });
   ui.addEventListener('click', event => event.stopPropagation());
   api.runtime.onMessage.addListener((message, sender, respond) => {
     if (retired) return false;
+    if (message.type === 'INLINE_INTENT') {
+      if (!intentFrameToken || message.token !== intentFrameToken || mode !== 'intent' || !data?.enabled) return false;
+      if (message.intent === undefined) { respond({ draft: intentDraft || '' }); return false; }
+      if (typeof message.intent !== 'string' || message.intent.length > Curb.LIMITS.intent) return false;
+      intentDraft = message.intent;
+      if (message.submit && Curb.clean(intentDraft).length >= 3) {
+        chooseIntent(intentDraft).then(saved => respond({ saved }));
+        return true;
+      }
+      respond({}); return false;
+    }
     if (message.type === 'SUMMARY_PROGRESS') { showProgress(message); return false; }
     if (message.type !== 'STATE') return false;
     apply(message.data, message.intentSaved === true); respond({ ok: true }); return false;

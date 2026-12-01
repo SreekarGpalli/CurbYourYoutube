@@ -2,7 +2,7 @@ import { mkdir, cp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { releaseTargets, storeSource } from './release-targets.mjs';
+import { releaseTargets, storeAssets, storeSource } from './release-targets.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const common = {
@@ -59,7 +59,7 @@ for (const browser of releaseTargets) {
       if (name === 'privacy.html') continue;
       await writeFile(path.join(out, name), storeSource(await readFile(path.join(sourceDir, name), 'utf8')));
     }
-    await cp(path.join(root, 'store/local-storage.js'), path.join(out, 'local-storage.js'));
+    for (const file of storeAssets) await cp(path.join(root, 'store', file), path.join(out, file));
     const privacy = await readFile(path.join(root, 'store/privacy.html'), 'utf8');
     await writeFile(path.join(out, 'privacy.html'), privacy.replace('  </main>', '    <a href="options.html">← Back to settings</a>\n  </main>'));
     const site = path.join(dist, 'chrome-store-site');
@@ -87,6 +87,7 @@ for (const browser of releaseTargets) {
   if (store) {
     manifest.description = 'Focus controls for YouTube™. Hide distractions, set a session intent, and take timed breaks.';
     manifest.incognito = 'not_allowed';
+    manifest.web_accessible_resources = [{ resources: ['intent-entry.html'], matches: manifest.content_scripts[0].matches }];
     manifest.content_security_policy.extension_pages = "default-src 'self'; connect-src https://generativelanguage.googleapis.com; object-src 'none'; form-action 'none'; base-uri 'none'";
   }
   await writeFile(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

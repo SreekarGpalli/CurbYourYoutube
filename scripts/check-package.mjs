@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
-import { releaseTargets, archiveName } from './release-targets.mjs';
+import { releaseTargets, archiveName, storeAssets } from './release-targets.mjs';
 async function list(base, prefix = '') {
   const all = [];
   for (const entry of await readdir(base + '/' + prefix, { withFileTypes: true })) {
@@ -40,7 +40,7 @@ for (const browser of releaseTargets) {
     offset += 46 + nameSize + extraSize + commentSize;
   }
   assert.equal(offset, end, 'Directory bounds'); assert.deepEqual(names.sort(), await list(base));
-  const expected = browser === 'chrome-store' ? [...expectedFiles, 'local-storage.js'].sort() : expectedFiles;
+  const expected = browser === 'chrome-store' ? [...expectedFiles, ...storeAssets].sort() : expectedFiles;
   assert.deepEqual(names.sort(), expected, `${browser}: unexpected or missing release assets`);
   console.log(`${browser} ZIP verified: ${count} matching files`);
 }

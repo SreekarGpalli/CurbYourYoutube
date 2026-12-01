@@ -21,11 +21,15 @@ const fixture = `<!doctype html><html dark><meta charset="utf-8"><title>Python l
 <ytd-app><div id="masthead-container"><form action="/results"><input aria-label="Search" name="search_query" value="Existing site text"></form></div>
 <main><ytd-video-renderer><a id="video-title" href="/watch?v=Js05B8Z1ivE">Python lists and loops</a>
 <div id="channel-name"><yt-formatted-string>Python Workshop</yt-formatted-string></div>
-<p id="description-text">Create a list, add items, and loop through them.</p><ytd-thumbnail><img></ytd-thumbnail></ytd-video-renderer></main></ytd-app>
+<p id="description-text">Create a list, add items, and loop through them.</p><ytd-thumbnail><img></ytd-thumbnail></ytd-video-renderer>
+<div class="html5-video-player ended-mode"><div class="ytp-fullscreen-grid" id="ended-grid">End suggestions</div></div>
+<div class="html5-video-player"><div class="ytp-fullscreen-grid" id="playing-grid">Fullscreen suggestions</div></div>
+</main></ytd-app>
 <script>
   const query = new URLSearchParams(location.search).get('search_query');
   if (query) document.querySelector('[name=search_query]').value = query;
   window.siteInputs = []; addEventListener('input', e => window.siteInputs.push(e.data), true);
+  window.siteKeys = []; addEventListener('keydown', e => window.siteKeys.push(e.key), true);
 </script>`;
 
 async function run() {
@@ -77,6 +81,16 @@ async function run() {
       await page.mouse.click(point.x, point.y);
     };
     const heading = text => until(() => shadow((root, text) => root.querySelector('h1')?.textContent === text, text), text);
+    const intentFrame = () => until(() => page.frames().find(frame => frame.url().startsWith(extensionUrl('intent-entry.html#'))), 'custom intent frame');
+    const enterIntent = async intent => {
+      const frame = await intentFrame();
+      await page.bringToFront();
+      const input = frame.getByLabel('Your intent', { exact: true });
+      await until(() => input.isEnabled(), 'custom intent field enabled');
+      await input.pressSequentially(intent);
+      await input.press('Enter');
+      await until(() => shadow((root, text) => root.querySelector('.intent')?.textContent.includes(text), intent), 'inline intent applied');
+    };
     const output = path.resolve('artifacts/chrome-store');
     await fs.mkdir(output, { recursive: true });
     const capture = async (tab, name) => {
@@ -99,9 +113,28 @@ async function run() {
     await click('Enable Curb');
     await heading('What brings you to YouTube?');
     assert.equal(await shadow(root => root.querySelector('input') !== null), false);
+    const fakeFrameUrl = extensionUrl('intent-entry.html#fake');
+    await page.evaluate(url => {
+      const frame = document.createElement('iframe'); frame.id = 'fake-intent-frame'; frame.src = url; document.body.append(frame);
+    }, fakeFrameUrl);
+    const fakeFrame = await until(() => page.frames().find(frame => frame.url() === fakeFrameUrl), 'unregistered intent frame');
+    const unregistered = await fakeFrame.evaluate(async () => chrome.runtime.sendMessage({ type: 'INLINE_INTENT', token: location.hash.slice(1) }));
+    assert.equal(unregistered.ok, false);
+    await page.evaluate(() => document.querySelector('#fake-intent-frame').remove());
     await click('Practice programming');
     await click('Start session');
     await until(() => shadow(root => root.querySelector('.intent')?.textContent.includes('Practice programming')), 'preset started');
+    await click('Finish');
+    await heading('Session finished');
+    await click('Set intent');
+    await enterIntent('Practice Python programming');
+    const sessionId = await worker.evaluate(async () => (await chrome.storage.session.get('runtime')).runtime.session.id);
+    await click('Edit intent');
+    await enterIntent('Review program design');
+    assert.equal(await worker.evaluate(async () => (await chrome.storage.session.get('runtime')).runtime.session.id), sessionId);
+    assert.deepEqual(await page.evaluate(() => [window.siteKeys, window.siteInputs]), [[], []]);
+    assert.equal(await page.locator('[name=search_query]').inputValue(), 'Existing site text');
+    console.log('chrome-store: PASS inline custom intent starts and edits the session without exposing typing or filling YouTube search');
     console.log('chrome-store: PASS closed overlay and no tab tracking before affirmative consent');
 
     const settings = await context.newPage();
@@ -122,11 +155,19 @@ async function run() {
     console.log(`chrome-store: PASS all ${Object.keys(localCore.DEFAULTS).length} local settings, presets, permissions and Gemini engine accounted for`);
     assert.deepEqual(await settings.getByLabel('Video thumbnails').locator('option').allTextContents(), ['Show normally', 'Reveal on hover', 'Always hidden']);
     await capture(settings, 'settings');
+    assert.equal(await page.locator('#ended-grid').isHidden(), true);
+    assert.equal(await page.locator('#playing-grid').isVisible(), true);
+    const hideEndWall = settings.getByRole('checkbox', { name: 'Hide end-screen video wall' });
+    await hideEndWall.click();
+    await page.locator('#ended-grid').waitFor({ state: 'visible' });
+    await hideEndWall.click();
+    await page.locator('#ended-grid').waitFor({ state: 'hidden' });
+    console.log('chrome-store: PASS end-screen grid respects the video wall setting and playback grid stays visible');
 
     await page.bringToFront();
     await click('Edit intent');
-    const [editor] = await Promise.all([context.waitForEvent('page'), click('Custom intent…')]);
-    await editor.waitForURL(extensionUrl('options.html#edit-intent'));
+    const editor = await context.newPage();
+    await editor.goto(extensionUrl('options.html#edit-intent'));
     const intent = 'Private practice topic';
     await editor.getByLabel('Your intent', { exact: true }).fill(intent);
     const conflict = await settings.evaluate(async () => {
@@ -277,9 +318,7 @@ async function run() {
       await click('Enable Curb');
       await heading('What brings you to YouTube?');
       await capture(page, 'youtube');
-      await click('Practice programming');
-      await click('Start session');
-      await until(() => shadow(root => root.querySelector('.intent')?.textContent.includes('Practice programming')), 'live session started');
+      await enterIntent('Practice programming');
       await heading('Search or browse');
       assert.equal(await page.locator('html').getAttribute('data-curb-hide-home'), '');
       await capture(page, 'youtube-home');

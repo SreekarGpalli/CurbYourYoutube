@@ -16,7 +16,7 @@ Set a 30- or 60-minute break interval in Settings. **Intent pill on videos** sho
 
 Save up to six searches. Opening a saved search uses its name as your intent and sends its terms to YouTube.
 
-In local builds, enter an intent or manage saved searches on the intent screen. Starting with typed text fills YouTube’s search box for suggestions. In the Store build, edit both in Settings and use **Save and get YouTube suggestions** to send the intent to YouTube. Choose a suggestion or press Enter to submit.
+Both builds accept custom text on the intent screen. The unpacked build fills YouTube’s search box for suggestions when you start with typed text. In the Store build, use **Save and get YouTube suggestions** in Settings to send your intent to YouTube. Choose a suggestion or press Enter to submit. Manage saved searches in Store Settings or on the unpacked build’s intent screen.
 
 ## Distractions
 
